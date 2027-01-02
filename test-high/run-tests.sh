@@ -52,6 +52,7 @@ rm -f actual/*
 
 ./check-pcg128i > actual/check-pcg128i.out
 ./check-pcg128si > actual/check-pcg128si.out
+./check-advance || { echo ERROR: check-advance failed.; exit 1; }
 
 find actual -type f -size -64c -delete
 

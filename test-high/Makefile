@@ -23,7 +23,7 @@ TARGETS = check-pcg128i check-pcg128si check-pcg16i check-pcg16si check-pcg32 \
           check-pcg32f check-pcg32i check-pcg32s check-pcg32si check-pcg32u   \
           check-pcg64 check-pcg64f check-pcg64i check-pcg64s check-pcg64si    \
           check-pcg64u check-pcg8i check-pcg8si \
-          check-pcg32-global check-pcg64-global
+          check-pcg32-global check-pcg64-global check-advance
 
 LDFLAGS  += -L../src
 LDLIBS   += -lpcg_random
@@ -64,6 +64,7 @@ check-pcg8si: check-pcg8si.o ../extras/entropy.o
 
 check-pcg32-global: check-pcg32-global.o ../extras/entropy.o
 check-pcg64-global: check-pcg64-global.o ../extras/entropy.o
+check-advance: check-advance.o
 
 
 check-pcg128i.o: check-pcg128i.c ../include/pcg_variants.h check-base.c \
@@ -107,3 +108,4 @@ check-pcg32-global.o: check-pcg32-global.c ../include/pcg_variants.h \
   check-base.c ../extras/entropy.h
 check-pcg64-global.o: check-pcg64-global.c ../include/pcg_variants.h \
   check-base.c ../extras/entropy.h
+check-advance.o: check-advance.c ../include/pcg_variants.h
