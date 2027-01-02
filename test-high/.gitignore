@@ -19,3 +19,4 @@ check-pcg64si
 check-pcg64u
 check-pcg128i
 check-pcg128si
+check-advance

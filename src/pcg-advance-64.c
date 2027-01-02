@@ -39,22 +39,63 @@
  *
  * Even though delta is an unsigned integer, we can pass a
  * signed integer to go backwards, it just goes "the long way round".
+ *
+ * Because powers of the same affine map commute, folding each active
+ * step directly into state matches acc_mult * state + acc_plus for all
+ * inputs without maintaining separate accumulators.  For any odd
+ * multiplier a, the LCG map has period dividing 2^64, so jumping by
+ * delta equals jumping by -delta with multiplier a^-1 mod 2^64 and
+ * increment -a^-1 * c mod 2^64.
  */
+
+/* Unique modular inverse of PCG_DEFAULT_MULTIPLIER_64 modulo 2^64:
+ * 6364136223846793005 * 13877824140714322085 == 1 (mod 2^64).
+ */
+#define PCG_DEFAULT_INV_MULTIPLIER_64 13877824140714322085ULL
+
+/* Compute a^-1 mod 2^64 for odd a via Newton-Raphson Hensel lifting:
+ * (3 * a) ^ 2 is exact mod 2^5; 4 steps lift 5 -> 10 -> 20 -> 40 -> 64 bits.
+ */
+static uint64_t pcg_modinv_64(uint64_t a)
+{
+    uint64_t inv = (3u * a) ^ 2u;
+    inv *= 2u - a * inv;
+    inv *= 2u - a * inv;
+    inv *= 2u - a * inv;
+    inv *= 2u - a * inv;
+    return inv;
+}
 
 uint64_t pcg_advance_lcg_64(uint64_t state, uint64_t delta, uint64_t cur_mult,
                             uint64_t cur_plus)
 {
-    uint64_t acc_mult = 1u;
-    uint64_t acc_plus = 0u;
-    while (delta > 0) {
-        if (delta & 1) {
-            acc_mult *= cur_mult;
-            acc_plus = acc_plus * cur_mult + cur_plus;
-        }
-        cur_plus = (cur_mult + 1) * cur_plus;
-        cur_mult *= cur_mult;
-        delta /= 2;
+    if (delta == 0u) {
+        return state;
     }
-    return acc_mult * state + acc_plus;
+    if (delta == 1u) {
+        return state * cur_mult + cur_plus;
+    }
+    uint64_t neg_delta = -delta;
+    if ((cur_mult & 1u) && neg_delta < (1ULL << 56)) {
+        uint64_t inv = (cur_mult == PCG_DEFAULT_MULTIPLIER_64)
+                           ? PCG_DEFAULT_INV_MULTIPLIER_64
+                           : pcg_modinv_64(cur_mult);
+        cur_mult = inv;
+        cur_plus = -inv * cur_plus;
+        delta = neg_delta;
+        if (delta == 1u) {
+            return state * cur_mult + cur_plus;
+        }
+    }
+    for (;;) {
+        uint64_t next = state * cur_mult + cur_plus;
+        uint64_t mask = -(delta & 1u);
+        state ^= (next ^ state) & mask;
+        delta >>= 1;
+        if (delta == 0u)
+            break;
+        cur_plus = (cur_mult + 1u) * cur_plus;
+        cur_mult *= cur_mult;
+    }
+    return state;
 }
-
